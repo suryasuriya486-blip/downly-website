@@ -1,0 +1,238 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DOWNLY - Video to MP3</title>
+
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: #09090f;
+  color: white;
+  font-family: Arial, sans-serif;
+}
+
+header {
+  padding: 22px 8%;
+  border-bottom: 1px solid #292436;
+}
+
+.logo {
+  color: #b47aff;
+  font-size: 27px;
+  font-weight: bold;
+}
+
+.hero {
+  text-align: center;
+  padding: 65px 18px 35px;
+}
+
+h1 { font-size: 38px; }
+h1 span { color: #ae75ff; }
+
+.hero p {
+  color: #aaa;
+  margin-top: 14px;
+  line-height: 1.6;
+}
+
+.converter {
+  max-width: 520px;
+  margin: 25px auto;
+  padding: 28px 20px;
+  background: #171421;
+  border: 1px solid #49316b;
+  border-radius: 18px;
+  text-align: center;
+}
+
+.converter h2 {
+  color: #c49aff;
+  margin-bottom: 15px;
+}
+
+input {
+  width: 100%;
+  margin: 20px 0;
+  color: white;
+}
+
+button {
+  background: #914cff;
+  border: none;
+  color: white;
+  padding: 14px 24px;
+  border-radius: 10px;
+  font-size: 16px;
+  font-weight: bold;
+  cursor: pointer;
+  width: 100%;
+}
+
+button:disabled {
+  opacity: .5;
+}
+
+#status {
+  color: #c49aff;
+  margin: 18px 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+#download {
+  display: none;
+  color: #fff;
+  background: #27203a;
+  padding: 14px;
+  border-radius: 10px;
+  text-decoration: none;
+  display: none;
+  margin-top: 12px;
+}
+
+.note {
+  color: #888;
+  font-size: 12px;
+  line-height: 1.6;
+  margin-top: 18px;
+}
+
+footer {
+  text-align: center;
+  color: #777;
+  padding: 30px 15px;
+  font-size: 13px;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <div class="logo">DOWNLY.</div>
+</header>
+
+<section class="hero">
+  <h1>Video to <span>MP3</span></h1>
+  <p>Extract audio from your own video files.<br>
+  Simple, private and easy.</p>
+</section>
+
+<section class="converter">
+  <h2>MP3 Converter</h2>
+
+  <p>Select a video file from your device</p>
+
+  <input type="file" id="videoFile" accept="video/*">
+
+  <button id="convertBtn">Convert to MP3</button>
+
+  <div id="status">Choose a video to get started.</div>
+
+  <a id="download" download="downly-audio.mp3">
+    Download MP3
+  </a>
+
+  <p class="note">
+    Use only videos you own or have permission to process.
+    Large videos may take longer and use significant memory.
+  </p>
+</section>
+
+<footer>
+  © 2026 DOWNLY. All rights reserved.
+</footer>
+
+<script src="https://unpkg.com/@ffmpeg/ffmpeg@0.11.6/dist/ffmpeg.min.js"></script>
+
+<script>
+const fileInput = document.getElementById("videoFile");
+const convertBtn = document.getElementById("convertBtn");
+const statusBox = document.getElementById("status");
+const downloadLink = document.getElementById("download");
+
+let ffmpeg = null;
+
+convertBtn.addEventListener("click", async () => {
+  const file = fileInput.files[0];
+
+  if (!file) {
+    statusBox.textContent = "Please select a video first.";
+    return;
+  }
+
+  if (file.size > 30 * 1024 * 1024) {
+    statusBox.textContent =
+      "Please choose a video smaller than 30 MB for this demo.";
+    return;
+  }
+
+  convertBtn.disabled = true;
+  downloadLink.style.display = "none";
+
+  try {
+    statusBox.textContent = "Loading converter...";
+
+    if (!ffmpeg) {
+      const { createFFmpeg, fetchFile } = FFmpeg;
+
+      ffmpeg = createFFmpeg({
+        log: false,
+        corePath:
+          "https://unpkg.com/@ffmpeg/core@0.11.0/dist/ffmpeg-core.js"
+      });
+
+      await ffmpeg.load();
+      window.fetchFile = fetchFile;
+    }
+
+    statusBox.textContent = "Preparing your video...";
+
+    const inputName = "input_video";
+    const outputName = "downly_audio.mp3";
+
+    ffmpeg.FS("writeFile", inputName, await window.fetchFile(file));
+
+    statusBox.textContent = "Converting... Please wait.";
+
+    await ffmpeg.run(
+      "-i", inputName,
+      "-vn",
+      "-codec:a", "libmp3lame",
+      "-q:a", "2",
+      outputName
+    );
+
+    const data = ffmpeg.FS("readFile", outputName);
+
+    const blob = new Blob([data.buffer], {
+      type: "audio/mpeg"
+    });
+
+    const url = URL.createObjectURL(blob);
+
+    downloadLink.href = url;
+    downloadLink.style.display = "block";
+    statusBox.textContent = "Conversion complete! Your MP3 is ready.";
+
+    ffmpeg.FS("unlink", inputName);
+    ffmpeg.FS("unlink", outputName);
+
+  } catch (error) {
+  console.error(error);
+  statusBox.textContent =
+    "ERROR: " + error.message;
+  }
+
+  convertBtn.disabled = false;
+});
+</script>
+
+</body>
+</html>
+
